@@ -1,3 +1,4 @@
+
 import gzip
 import html
 import time
@@ -7,11 +8,7 @@ import xml.etree.ElementTree as ET
 
 
 SOURCES = [
-    "https://www.open-epg.com/files/turkey1.xml.gz",
-    "https://www.open-epg.com/files/turkey2.xml.gz",
-    "https://www.open-epg.com/files/turkey3.xml.gz",
-    "https://www.open-epg.com/files/turkey4.xml.gz",
-    "https://www.open-epg.com/files/turkey5.xml.gz",
+    "https://www.open-epg.com/files/turkey.xml.gz",
 ]
 
 OUTPUT_XML = "epg.xml"
@@ -319,7 +316,7 @@ def main():
 
         channels, programmes = parse_source(
             data,
-            source_name,
+            source_name
         )
 
         all_channels.append(
@@ -335,7 +332,7 @@ def main():
 
     channels, programmes = merge_data(
         all_channels,
-        all_programmes,
+        all_programmes
     )
 
     if not channels:
@@ -361,7 +358,7 @@ def main():
 
     build_xml(
         channels,
-        programmes,
+        programmes
     )
 
     create_gzip()
