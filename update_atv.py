@@ -22,11 +22,15 @@ PAGE_HEADERS = {
     "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
 }
 
+# JavaScript içindeki kaçışlı eğik çizgiler önce normalleştirilir.
 URL_RE = re.compile(
-    r'https?:\\?/\\?/[^\\s"\\'<>\\\\]+?\\.m3u8(?:\\?[^\\s"\\'<>\\\\]*)?',
+    r"""(?:https?:)?//[^\s"'<>]+?\.m3u8(?:\?[^\s"'<>]*)?""",
     re.IGNORECASE,
 )
-SCRIPT_RE = re.compile(r'<script[^>]+src=["\\']([^"\\']+)["\\']', re.IGNORECASE)
+SCRIPT_RE = re.compile(
+    r"""<script[^>]+src=["']([^"']+)["']""",
+    re.IGNORECASE,
+)
 
 FALLBACKS = [
     "https://trkvz-live.ercdn.net/atvhd/atvhd_1080p.m3u8",
@@ -36,21 +40,26 @@ FALLBACKS = [
 
 
 def clean_url(value):
-    value = html.unescape(value).replace("\\/", "/").replace("\\u0026", "&")
-    value = value.rstrip("),;")
-    return value
+    value = html.unescape(value)
+    value = value.replace("\\/", "/").replace("\\u0026", "&")
+    return value.rstrip("),;")
 
 
 def extract_urls(text, base):
+    normalized = text.replace("\\/", "/").replace("\\u0026", "&")
     found = []
-    for raw in URL_RE.findall(text):
+
+    for raw in URL_RE.findall(normalized):
         url = clean_url(raw)
+
         if url.startswith("//"):
             url = "https:" + url
         elif not url.startswith("http"):
             url = urljoin(base, url)
+
         if ".m3u8" in url.lower():
             found.append(url)
+
     return found
 
 
@@ -71,11 +80,12 @@ def discover_candidates(session):
                 script_url, headers=PAGE_HEADERS, timeout=12
             )
             if script_response.ok and "m3u8" in script_response.text.lower():
-                candidates.extend(extract_urls(script_response.text, script_url))
+                candidates.extend(
+                    extract_urls(script_response.text, script_url)
+                )
         except requests.RequestException:
             continue
 
-    # Aynı adresleri kaldır; ATV ve yüksek çözünürlüklü adresleri önce dene.
     candidates = list(dict.fromkeys(candidates))
     candidates.sort(
         key=lambda url: (
@@ -94,8 +104,7 @@ def discover_candidates(session):
 
 def validate_stream(session, url):
     try:
-        # Range başlığı özellikle gönderilmiyor; Chrome'daki başarılı istek
-        # normal GET isteğiydi. Session, sayfa ve CDN çerezlerini korur.
+        # Range başlığı gönderilmez. Session çerezleri otomatik korur.
         response = session.get(
             url,
             headers=BROWSER_HEADERS,
@@ -132,13 +141,13 @@ def main():
 
     for url in candidates:
         if validate_stream(session, url):
-            with open(OUTPUT, "w", encoding="utf-8", newline="\\n") as file:
-                file.write("#EXTM3U\\n")
+            with open(OUTPUT, "w", encoding="utf-8", newline="\n") as file:
+                file.write("#EXTM3U\n")
                 file.write(
                     '#EXTINF:-1 tvg-id="ATV.tr" tvg-name="ATV" '
-                    'group-title="Ulusal",ATV\\n'
+                    'group-title="Ulusal",ATV\n'
                 )
-                file.write(url + "\\n")
+                file.write(url + "\n")
             print(f"{OUTPUT} güncellendi.")
             return
 
