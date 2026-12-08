@@ -8,20 +8,25 @@ import requests
 PAGE_URL = "https://www.atv.com.tr/canli-yayin"
 OUTPUT = "atv.m3u8"
 
-HEADERS = {
-    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
-    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-    "Accept-Language": "tr-TR,tr;q=0.9,en;q=0.8",
+# Chrome'da başarılı olan ATV isteğine uygun başlıklar.
+BROWSER_HEADERS = {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36",
+    "Accept": "*/*",
+    "Accept-Language": "tr,tr-TR;q=0.9",
+    "Origin": "https://www.atv.com.tr",
     "Referer": "https://www.atv.com.tr/",
 }
 
+PAGE_HEADERS = {
+    **BROWSER_HEADERS,
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+}
+
 URL_RE = re.compile(
-    r'https?:\\?/\\?/[^\s"\'<>\\]+?\.m3u8(?:\?[^\s"\'<>\\]*)?',
+    r'https?:\\?/\\?/[^\\s"\\'<>\\\\]+?\\.m3u8(?:\\?[^\\s"\\'<>\\\\]*)?',
     re.IGNORECASE,
 )
-SCRIPT_RE = re.compile(r'<script[^>]+src=["\']([^"\']+)["\']', re.IGNORECASE)
-
-SIGNED_URL = "https://trkvz.daioncdn.net/atv/atv_1080p.m3u8?e=1796813249&st=D3L7Vof98Kw7j3OWEct4MQ&sid=8zie7tc0upq0&app=d1ce2d40-5256-4550-b02e-e73c185a314e&ce=3"
+SCRIPT_RE = re.compile(r'<script[^>]+src=["\\']([^"\\']+)["\\']', re.IGNORECASE)
 
 FALLBACKS = [
     "https://trkvz-live.ercdn.net/atvhd/atvhd_1080p.m3u8",
@@ -51,32 +56,32 @@ def extract_urls(text, base):
 
 def discover_candidates(session):
     print("ATV resmi sayfası okunuyor...")
-    response = session.get(PAGE_URL, headers=HEADERS, timeout=25)
+    response = session.get(PAGE_URL, headers=PAGE_HEADERS, timeout=25)
     response.raise_for_status()
     page = response.text
 
-    candidates = [SIGNED_URL]
-    candidates.extend(extract_urls(page, PAGE_URL))
-
+    candidates = extract_urls(page, PAGE_URL)
     scripts = SCRIPT_RE.findall(page)
     print(f"Sayfada {len(scripts)} JavaScript dosyası bulundu.")
 
     for src in scripts[:35]:
         script_url = urljoin(PAGE_URL, html.unescape(src))
         try:
-            r = session.get(script_url, headers=HEADERS, timeout=12)
-            if r.ok and "m3u8" in r.text.lower():
-                candidates.extend(extract_urls(r.text, script_url))
+            script_response = session.get(
+                script_url, headers=PAGE_HEADERS, timeout=12
+            )
+            if script_response.ok and "m3u8" in script_response.text.lower():
+                candidates.extend(extract_urls(script_response.text, script_url))
         except requests.RequestException:
             continue
 
-    # ATV oynatıcı adresleri önce; daha yüksek kalite önce denenir.
+    # Aynı adresleri kaldır; ATV ve yüksek çözünürlüklü adresleri önce dene.
     candidates = list(dict.fromkeys(candidates))
     candidates.sort(
-        key=lambda u: (
-            "atv" not in u.lower(),
-            "1080" not in u.lower(),
-            "720" not in u.lower(),
+        key=lambda url: (
+            "atv" not in url.lower(),
+            "1080" not in url.lower(),
+            "720" not in url.lower(),
         )
     )
 
@@ -89,18 +94,17 @@ def discover_candidates(session):
 
 def validate_stream(session, url):
     try:
-        headers = dict(HEADERS)
-        headers["Accept"] = "*/*"
-        headers["Range"] = "bytes=0-4095"
+        # Range başlığı özellikle gönderilmiyor; Chrome'daki başarılı istek
+        # normal GET isteğiydi. Session, sayfa ve CDN çerezlerini korur.
         response = session.get(
             url,
-            headers=headers,
+            headers=BROWSER_HEADERS,
             stream=True,
-            timeout=(10, 18),
+            timeout=(10, 20),
             allow_redirects=True,
         )
 
-        if response.status_code not in (200, 206):
+        if response.status_code != 200:
             print(f"Geçersiz HTTP {response.status_code}: {url}")
             response.close()
             return False
@@ -128,10 +132,13 @@ def main():
 
     for url in candidates:
         if validate_stream(session, url):
-            with open(OUTPUT, "w", encoding="utf-8", newline="\n") as file:
-                file.write("#EXTM3U\n")
-                file.write('#EXTINF:-1 tvg-id="ATV.tr" tvg-name="ATV" group-title="Ulusal",ATV\n')
-                file.write(url + "\n")
+            with open(OUTPUT, "w", encoding="utf-8", newline="\\n") as file:
+                file.write("#EXTM3U\\n")
+                file.write(
+                    '#EXTINF:-1 tvg-id="ATV.tr" tvg-name="ATV" '
+                    'group-title="Ulusal",ATV\\n'
+                )
+                file.write(url + "\\n")
             print(f"{OUTPUT} güncellendi.")
             return
 
