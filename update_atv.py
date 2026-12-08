@@ -21,6 +21,8 @@ URL_RE = re.compile(
 )
 SCRIPT_RE = re.compile(r'<script[^>]+src=["\']([^"\']+)["\']', re.IGNORECASE)
 
+SIGNED_URL = "https://trkvz.daioncdn.net/atv/atv_1080p.m3u8?e=1796813249&st=D3L7Vof98Kw7j3OWEct4MQ&sid=8zie7tc0upq0&app=d1ce2d40-5256-4550-b02e-e73c185a314e&ce=3"
+
 FALLBACKS = [
     "https://trkvz-live.ercdn.net/atvhd/atvhd_1080p.m3u8",
     "https://trkvz-live.ercdn.net/atvhd/atvhd_720p.m3u8",
@@ -53,7 +55,8 @@ def discover_candidates(session):
     response.raise_for_status()
     page = response.text
 
-    candidates = extract_urls(page, PAGE_URL)
+    candidates = [SIGNED_URL]
+    candidates.extend(extract_urls(page, PAGE_URL))
 
     scripts = SCRIPT_RE.findall(page)
     print(f"Sayfada {len(scripts)} JavaScript dosyası bulundu.")
