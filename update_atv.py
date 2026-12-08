@@ -8,9 +8,9 @@ import requests
 
 OUTPUT = "atv.m3u8"
 
-# ATV oynatıcısının RequestSecureToken() fonksiyonuna verdiği temel DAION adresi.
+# ATV oynatıcısının kullandığı 1080p DAION adresi.
 BASE_STREAM_URL = (
-    "https://trkvz.daioncdn.net/atv/atv.m3u8"
+    "https://trkvz.daioncdn.net/atv/atv_1080p.m3u8"
     "?ce=3&app=d1ce2d40-5256-4550-b02e-e73c185a314e"
 )
 
@@ -60,10 +60,12 @@ def get_signed_stream_url(session):
         )
 
     stream_url = data.get("Url", "")
-    if not stream_url.startswith("https://trkvz.daioncdn.net/atv/"):
-        raise RuntimeError("Token yanıtındaki yayın adresi beklenen ATV adresi değil.")
+    if not stream_url.startswith("https://trkvz.daioncdn.net/atv/atv_1080p.m3u8"):
+        raise RuntimeError(
+            "Token yanıtındaki yayın adresi beklenen ATV 1080p adresi değil."
+        )
 
-    print("İmzalı ATV yayın adresi alındı.")
+    print("İmzalı ATV 1080p yayın adresi alındı.")
     if data.get("Time") is not None:
         print(f"Servisin bildirdiği süre: {data['Time']}")
 
